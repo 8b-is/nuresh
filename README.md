@@ -13,7 +13,7 @@
 [![MSRV](https://img.shields.io/badge/MSRV-1.85+-blue)](https://www.rust-lang.org)
 [![Nushell](https://img.shields.io/badge/Nushell-0.117.0-00FF87)](https://www.nushell.sh)
 
-**[🌐 Live Landing Site](https://8b-is.github.io/nuresh)** · **[📦 Releases](https://github.com/8b-is/nuresh/releases)** · **[🍺 Homebrew Tap](https://github.com/8b-is/homebrew-tap)** · **[🤝 Contributing](CONTRIBUTING.md)** · **[🛡️ Security](SECURITY.md)**
+**[🌐 Live Landing Site](https://8b-is.github.io/nuresh)** · **[📦 Releases](https://github.com/8b-is/nuresh/releases)** · **[🍺 Homebrew Tap](https://github.com/8b-is/homebrew-tap)** · **[🌀 g8t.is Mirror](https://g8t.is/git/8b-is/nuresh)** · **[🤝 Contributing](CONTRIBUTING.md)** · **[🛡️ Security](SECURITY.md)**
 
 </div>
 

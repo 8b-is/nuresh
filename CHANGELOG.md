@@ -4,6 +4,16 @@ All notable changes to `nuresh` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-28
+
+### Added (Backbone Shell Execution Engine)
+- **Drop-in `nuresh -c "<cmd>"` & structured `nuresh exec`** (`--cwd`, `--shell auto|nu|sh`, `--timeout`, `--cap`, `--json`):
+  - Zero-fork in-process ARM64 NEON built-in fast paths (`nuresh wc`, `nuresh lower`, `nuresh upper` in **~13 µs**!).
+  - Smart auto-routing between Nushell (`nu --no-config-file -c`) and POSIX `/bin/sh -c` with bounded stdout/stderr capture and timeout + child reaping.
+- Exported `nuresh::exec` Rust library API (`ExecConfig`, `ExecResult`, `ShellBackend`, `execute`, `count_file_neon`).
+- Added dual sovereign remote support (`https://github.com/8b-is/nuresh` + `https://g8t.is/git/8b-is/nuresh.git`).
+- Integrated as backbone shell/execute engine in `8b-is/smart-tree` (`nuresh_bridge` + MCP `execute` tool + `RustShell`), `8b-is/8b-is-engine` (`entheai` `RunShell` / orchestrator / worker), and `8b-is/rustybox` (`watch`).
+
 ## [0.2.0] - 2026-11-28
 
 ### Performance (Apple Silicon ARM64 NEON + Multi-Core)

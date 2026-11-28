@@ -1,54 +1,21 @@
-//! `nuresh` v0.2.0 — Standalone bare-metal Apple Silicon ARM64 NEON CLI accelerator.
-//! Zero-panic error handling, O_NONBLOCK regular-file guard, madvise(Sequential), and multi-core P-core sharding.
+//! `nuresh` v0.3.0 — Bare-metal Apple Silicon ARM64 NEON CLI & hybrid Nushell/POSIX shell backbone.
+//! Supports drop-in `nuresh -c "<cmd>"`, structured `nuresh exec`, `nuresh wc`, `nuresh lower/upper`, and `nuresh bench`.
 
 use std::env;
-use std::fs::OpenOptions;
-use std::io::Read;
-#[cfg(unix)]
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::thread;
 use std::time::Instant;
 
-use memmap2::{Advice, Mmap};
+use nuresh::exec::{
+    ExecConfig, ShellBackend, count_byte_par, count_file_neon, execute, perf_threads,
+};
 use nuresh_asm::{
-    ascii_lower_in_place_neon, count_byte_neon, dot_f64_neon, sum_f64_neon, sum_i64_neon,
+    ascii_lower_in_place_neon, ascii_upper_in_place_neon, count_byte_neon, dot_f64_neon,
+    sum_f64_neon, sum_i64_neon,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const MMAP_THRESHOLD_BYTES: u64 = 4 * 1024 * 1024;
-const PAR_THRESHOLD_BYTES: usize = 4 * 1024 * 1024;
-
-fn perf_threads() -> usize {
-    env::var("NU_PERF_THREADS")
-        .ok()
-        .and_then(|s| s.parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or_else(|| {
-            thread::available_parallelism()
-                .map(|n| n.get().min(8))
-                .unwrap_or(4)
-        })
-}
-
-fn count_byte_par(buf: &[u8], needle: u8) -> usize {
-    let threads = perf_threads();
-    if buf.len() < PAR_THRESHOLD_BYTES || threads <= 1 {
-        return count_byte_neon(buf, needle);
-    }
-    let chunk_size = ((buf.len() / threads) + 127) & !127;
-    if chunk_size == 0 {
-        return count_byte_neon(buf, needle);
-    }
-    thread::scope(|s| {
-        let handles: Vec<_> = buf
-            .chunks(chunk_size)
-            .map(|chunk| s.spawn(move || count_byte_neon(chunk, needle)))
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or(0)).sum()
-    })
-}
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -61,18 +28,51 @@ fn main() -> ExitCode {
             print_help();
             ExitCode::SUCCESS
         }
+        // Drop-in POSIX / Nushell `-c "<command>"` backbone entrypoint
+        Some("-c") => {
+            let Some(cmd) = args.get(1) else {
+                eprintln!("Usage: nuresh -c <command>");
+                return ExitCode::from(2);
+            };
+            run_exec_simple(cmd, ExecConfig::default(), false)
+        }
+        Some("exec") => run_exec_cli(&args[1..]),
         Some("wc") => {
             let Some(path) = args.get(1) else {
                 eprintln!("Usage: nuresh wc <file>");
                 return ExitCode::from(2);
             };
-            match run_wc(Path::new(path)) {
-                Ok(()) => ExitCode::SUCCESS,
+            match count_file_neon(Path::new(path), b'\n') {
+                Ok((lines, actual_len, secs)) => {
+                    let gbps = if secs > 0.0 {
+                        actual_len as f64 / 1e9 / secs
+                    } else {
+                        0.0
+                    };
+                    println!(
+                        "{lines}\t{actual_len} bytes\t{:.2} ms\t{:.2} GB/s",
+                        secs * 1e3,
+                        gbps
+                    );
+                    ExitCode::SUCCESS
+                }
                 Err(e) => {
                     eprintln!("nuresh wc error: {e}");
                     ExitCode::FAILURE
                 }
             }
+        }
+        Some("lower") => {
+            let mut bytes = args[1..].join(" ").into_bytes();
+            ascii_lower_in_place_neon(&mut bytes);
+            println!("{}", String::from_utf8_lossy(&bytes));
+            ExitCode::SUCCESS
+        }
+        Some("upper") => {
+            let mut bytes = args[1..].join(" ").into_bytes();
+            ascii_upper_in_place_neon(&mut bytes);
+            println!("{}", String::from_utf8_lossy(&bytes));
+            ExitCode::SUCCESS
         }
         Some("bench") => {
             let raw_mb: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(64);
@@ -93,61 +93,135 @@ fn main() -> ExitCode {
 }
 
 fn print_help() {
-    println!("nuresh {VERSION} — Bare-metal Rust + ARM64 NEON assembly accelerator for Nushell");
+    println!(
+        "nuresh {VERSION} — Bare-metal Rust + ARM64 NEON shell backbone & accelerator for Nushell"
+    );
     println!();
     println!("Usage:");
-    println!("  nuresh wc <file>      Multi-core ARM64 NEON asm line & byte counter");
-    println!("  nuresh bench [MiB]    Run ARM64 NEON asm (1-core + P-core parallel) benchmarks");
-    println!("  nuresh --version      Print version");
-    println!("  nuresh --help         Print this help message");
+    println!(
+        "  nuresh -c <command>                      Drop-in hybrid NEON / Nushell / POSIX executor"
+    );
+    println!(
+        "  nuresh exec [opts] [--] <command>        Structured shell execution (--cwd --shell --timeout --cap --json)"
+    );
+    println!(
+        "  nuresh wc <file>                         Multi-core ARM64 NEON asm line & byte counter"
+    );
+    println!(
+        "  nuresh lower|upper <text>                64B branchless UTF-8-safe NEON case transform"
+    );
+    println!("  nuresh bench [MiB]                       Run ARM64 NEON asm benchmarks");
+    println!("  nuresh --version                         Print version");
 }
 
-fn run_wc(path: &Path) -> Result<(), String> {
-    let mut opts = OpenOptions::new();
-    opts.read(true);
-    #[cfg(unix)]
-    opts.custom_flags(libc::O_NONBLOCK);
+fn run_exec_cli(args: &[String]) -> ExitCode {
+    let mut cfg = ExecConfig::default();
+    let mut json_out = false;
+    let mut cmd_parts: Vec<&str> = Vec::new();
+    let mut i = 0;
+    let mut positional_only = false;
 
-    let mut file = opts
-        .open(path)
-        .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    let meta = file
-        .metadata()
-        .map_err(|e| format!("cannot stat {}: {e}", path.display()))?;
-    if !meta.file_type().is_file() {
-        return Err(format!("{} is not a regular file", path.display()));
+    while i < args.len() {
+        let a = args[i].as_str();
+        if !positional_only {
+            match a {
+                "--" => {
+                    positional_only = true;
+                    i += 1;
+                    continue;
+                }
+                "--json" => {
+                    json_out = true;
+                    i += 1;
+                    continue;
+                }
+                "--cwd" => {
+                    let Some(v) = args.get(i + 1) else {
+                        eprintln!("nuresh exec: --cwd requires a path");
+                        return ExitCode::from(2);
+                    };
+                    cfg.cwd = Some(PathBuf::from(v));
+                    i += 2;
+                    continue;
+                }
+                "--shell" => {
+                    let Some(v) = args.get(i + 1) else {
+                        eprintln!("nuresh exec: --shell requires auto|nu|sh");
+                        return ExitCode::from(2);
+                    };
+                    match ShellBackend::parse(v) {
+                        Ok(b) => cfg.backend = b,
+                        Err(e) => {
+                            eprintln!("nuresh exec: {e}");
+                            return ExitCode::from(2);
+                        }
+                    }
+                    i += 2;
+                    continue;
+                }
+                "--timeout" => {
+                    let Some(v) = args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) else {
+                        eprintln!("nuresh exec: --timeout requires positive seconds");
+                        return ExitCode::from(2);
+                    };
+                    cfg.timeout_secs = v.clamp(1, 3600);
+                    i += 2;
+                    continue;
+                }
+                "--cap" => {
+                    let Some(v) = args.get(i + 1).and_then(|s| s.parse::<usize>().ok()) else {
+                        eprintln!("nuresh exec: --cap requires byte count");
+                        return ExitCode::from(2);
+                    };
+                    cfg.output_cap_bytes = v.clamp(1024, 16 * 1024 * 1024);
+                    i += 2;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        cmd_parts.push(a);
+        i += 1;
     }
-    let file_len = meta.len();
 
-    let t0 = Instant::now();
-    let (lines, actual_len) = if file_len == 0 {
-        (0usize, 0usize)
-    } else if file_len < MMAP_THRESHOLD_BYTES {
-        let mut buf = Vec::with_capacity(file_len as usize);
-        file.read_to_end(&mut buf)
-            .map_err(|e| format!("read failed: {e}"))?;
-        let c = count_byte_neon(&buf, b'\n');
-        (c, buf.len())
-    } else {
-        // SAFETY: Regular read-only file; caller must not truncate concurrently.
-        let mmap = unsafe { Mmap::map(&file) }.map_err(|e| format!("mmap failed: {e}"))?;
-        let _ = mmap.advise(Advice::Sequential);
-        let _ = mmap.advise(Advice::WillNeed);
-        let c = count_byte_par(&mmap, b'\n');
-        (c, mmap.len())
-    };
-    let secs = t0.elapsed().as_secs_f64();
-    let gbps = if secs > 0.0 {
-        actual_len as f64 / 1e9 / secs
-    } else {
-        0.0
-    };
-    println!(
-        "{lines}\t{actual_len} bytes\t{:.2} ms\t{:.2} GB/s",
-        secs * 1e3,
-        gbps
-    );
-    Ok(())
+    if cmd_parts.is_empty() {
+        eprintln!(
+            "Usage: nuresh exec [--cwd DIR] [--shell auto|nu|sh] [--timeout SECS] [--cap BYTES] [--json] [--] <command>"
+        );
+        return ExitCode::from(2);
+    }
+
+    let command = cmd_parts.join(" ");
+    run_exec_simple(&command, cfg, json_out)
+}
+
+fn run_exec_simple(command: &str, cfg: ExecConfig, json_out: bool) -> ExitCode {
+    match execute(command, &cfg) {
+        Ok(res) => {
+            if json_out {
+                println!("{}", res.to_json());
+            } else {
+                if !res.stdout.is_empty() {
+                    let _ = io::stdout().write_all(res.stdout.as_bytes());
+                }
+                if !res.stderr.is_empty() {
+                    let _ = io::stderr().write_all(res.stderr.as_bytes());
+                }
+            }
+            ExitCode::from((res.exit_code & 0xFF) as u8)
+        }
+        Err(e) => {
+            if json_out {
+                println!(
+                    "{{\"ok\":false,\"exit_code\":1,\"backend\":\"nuresh\",\"elapsed_us\":0,\"truncated\":false,\"timed_out\":false,\"stdout\":\"\",\"stderr\":\"{}\"}}",
+                    e.replace('"', "\\\"")
+                );
+            } else {
+                eprintln!("nuresh exec error: {e}");
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_bench(size_mb: usize) -> Result<(), String> {
