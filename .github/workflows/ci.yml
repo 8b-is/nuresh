@@ -1,5 +1,6 @@
 name: CI
 
+# Zero third-party `uses:` actions — 100% compliant with 8b-is org `local_only` supply-chain policy.
 on:
   push:
     branches: [main]
@@ -9,34 +10,30 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  fmt:
-    name: Format
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: cargo fmt --all -- --check
-
   test-and-clippy:
-    name: Test & Clippy (${{ matrix.os }})
+    name: Test, Format & Clippy (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-14, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo build --release
-      - name: Smoke test CLI
+      - name: Checkout repository (native git)
+        shell: bash
         run: |
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run workspace tests
+        run: cargo test --workspace
+      - name: Run clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build release & smoke test
+        run: |
+          cargo build --release
           ./target/release/nuresh --version
           ./target/release/nuresh wc README.md
           ./target/release/nuresh bench 8
