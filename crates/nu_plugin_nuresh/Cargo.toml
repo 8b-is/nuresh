@@ -1,0 +1,12 @@
+[package]
+name = "nu_plugin_nuresh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native Nushell 0.117 plugin powered by nuresh-asm bare-metal ARM64 NEON assembly"
+
+[dependencies]
+nuresh-asm = { path = "../nuresh-asm" }
+nu-plugin = "0.117.0"
+nu-protocol = "0.117.0"
+memmap2 = "0.9"

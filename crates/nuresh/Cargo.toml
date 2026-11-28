@@ -1,0 +1,10 @@
+[package]
+name = "nuresh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "nuresh — Standalone bare-metal ARM64 NEON accelerator CLI & Nushell fork blueprint"
+
+[dependencies]
+nuresh-asm = { path = "../nuresh-asm" }
+memmap2 = "0.9"

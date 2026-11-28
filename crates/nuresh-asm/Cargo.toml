@@ -1,0 +1,8 @@
+[package]
+name = "nuresh-asm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "no_std bare-metal ARM64 NEON assembly kernels for nuresh / Nushell core acceleration"
+
+[dependencies]
