@@ -7,9 +7,21 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-license = "MIT"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/8b-is/nuresh"
+homepage = "https://8b-is.github.io/nuresh"
+authors = ["8b-is Contributors"]
+keywords = ["nushell", "arm64", "neon", "simd", "assembly"]
+
+[workspace.dependencies]
+nuresh-asm = { version = "0.2.0", path = "crates/nuresh-asm" }
+memmap2 = "0.9"
+libc = "0.2"
+nu-plugin = "0.117.0"
+nu-protocol = "0.117.0"
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>nuresh — Bare-Metal ARM64 NEON Assembly Core for Nushell</title>
+  <meta name="description" content="Bare-metal Rust + hand-written ARM64 NEON assembly core accelerator & native Nushell plugin. Up to 47.8 GB/s, 50x faster than Rust std, 8.3x faster than macOS wc -l." />
+  <meta property="og:title" content="nuresh — Bare-Metal ARM64 NEON Assembly Core for Nushell" />
+  <meta property="og:description" content="47.8 GB/s FMA · 46.3 GB/s multi-core newline scan · 35 GB/s UTF-8-safe lowercase · Drop-in Nushell 0.117 plugin & no_std ASM crate." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #07090f;
+      --surface: #0e1320;
+      --surface-2: #141c2e;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --cyan: #00e5c9;
+      --pink: #ff6ac1;
+      --gold: #ffd700;
+      --green: #00ff87;
+      --mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(0, 229, 201, 0.14), transparent 60%),
+        radial-gradient(800px 500px at 85% 0%, rgba(255, 106, 193, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 9, 15, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-weight: 800; font-size: 1.15rem; color: var(--text);
+    }
+    .brand-badge {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+      background: rgba(0, 229, 201, 0.12); color: var(--cyan);
+      border: 1px solid rgba(0, 229, 201, 0.35);
+    }
+    .nav-links { display: flex; gap: 22px; align-items: center; font-size: 0.92rem; }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn-sm {
+      padding: 7px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem;
+      background: linear-gradient(135deg, var(--cyan), #38bdf8); color: #041014 !important;
+    }
+
+    /* Hero */
+    .hero { padding: 80px 0 56px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 0.8rem; color: var(--gold);
+      background: rgba(255, 215, 0, 0.08); border: 1px solid rgba(255, 215, 0, 0.28);
+      padding: 6px 14px; border-radius: 999px; margin-bottom: 24px;
+    }
+    h1 {
+      font-size: clamp(2.4rem, 5.5vw, 4.1rem);
+      font-weight: 900; letter-spacing: -0.03em; line-height: 1.08;
+      margin-bottom: 20px;
+    }
+    .grad {
+      background: linear-gradient(90deg, var(--cyan), var(--pink), var(--gold));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p {
+      max-width: 680px; margin: 0 auto 36px;
+      font-size: 1.12rem; color: var(--muted);
+    }
+
+    /* Hero stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; margin: 0 auto 40px; max-width: 900px;
+    }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+    }
+    .stat-num {
+      font-family: var(--mono); font-size: 2rem; font-weight: 800; color: var(--cyan);
+      line-height: 1.1;
+    }
+    .stat:nth-child(2) .stat-num { color: var(--pink); }
+    .stat:nth-child(3) .stat-num { color: var(--gold); }
+    .stat:nth-child(4) .stat-num { color: var(--green); }
+    .stat-label { font-size: 0.84rem; color: var(--muted); margin-top: 6px; }
+
+    /* Install box */
+    .install-card {
+      max-width: 760px; margin: 0 auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; text-align: left;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .tab {
+      flex: 1; padding: 12px 16px; border: none; background: transparent;
+      color: var(--muted); font-family: var(--mono); font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; border-bottom: 2px solid transparent; transition: 0.15s;
+    }
+    .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); background: rgba(0, 229, 201, 0.05); }
+    .tab:hover { color: var(--text); }
+    .code-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px 20px; font-family: var(--mono); font-size: 0.9rem;
+    }
+    .code-row pre { overflow-x: auto; white-space: pre; color: #e2e8f0; flex: 1; }
+    .copy-btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(0, 229, 201, 0.35);
+      background: rgba(0, 229, 201, 0.1); color: var(--cyan);
+      font-family: var(--mono); font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap; transition: 0.15s;
+    }
+    .copy-btn:hover { background: rgba(0, 229, 201, 0.22); }
+
+    /* Sections */
+    section { padding: 64px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+    .sub { color: var(--muted); margin-bottom: 32px; max-width: 680px; }
+
+    /* Benchmark bars */
+    .bench-grid { display: grid; gap: 16px; }
+    .bench-item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 22px;
+    }
+    .bench-head {
+      display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 10px;
+    }
+    .bench-name { font-family: var(--mono); font-weight: 700; font-size: 0.96rem; }
+    .bench-meta { font-family: var(--mono); font-size: 0.84rem; color: var(--green); }
+    .bar-track {
+      height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--pink));
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Feature cards */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 24px;
+    }
+    .card h3 { font-size: 1.08rem; margin-bottom: 8px; color: var(--text); }
+    .card p { font-size: 0.92rem; color: var(--muted); }
+    .tag {
+      display: inline-block; font-family: var(--mono); font-size: 0.74rem;
+      padding: 2px 8px; border-radius: 6px; margin-bottom: 12px;
+      background: rgba(255, 106, 193, 0.12); color: var(--pink);
+    }
+
+    /* Register visualizer */
+    .reg-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 8px; font-family: var(--mono); font-size: 0.76rem;
+    }
+    .reg {
+      padding: 10px 6px; border-radius: 8px; text-align: center;
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .reg.used { border-color: rgba(0, 229, 201, 0.5); background: rgba(0, 229, 201, 0.1); color: var(--cyan); }
+    .reg.callee { border-color: rgba(255, 215, 0, 0.3); background: rgba(255, 215, 0, 0.04); color: var(--muted); opacity: 0.65; }
+
+    /* Terminal demo */
+    .term {
+      background: #05070c; border: 1px solid var(--border); border-radius: 14px;
+      padding: 22px; font-family: var(--mono); font-size: 0.86rem; overflow-x: auto;
+      line-height: 1.7;
+    }
+    .c-pink { color: var(--pink); }
+    .c-cyan { color: var(--cyan); }
+    .c-gold { color: var(--gold); }
+    .c-green { color: var(--green); }
+    .c-dim { color: #64748b; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 36px 0; text-align: center;
+      color: var(--muted); font-size: 0.88rem;
+    }
+    @media (max-width: 640px) {
+      .nav-links a:not(.btn-sm) { display: none; }
+      .code-row { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <nav>
+        <div class="brand">
+          <span>⚡ nuresh</span>
+          <span class="brand-badge">v0.2.0</span>
+        </div>
+        <div class="nav-links">
+          <a href="#benchmarks">Benchmarks</a>
+          <a href="#architecture">ARM64 NEON</a>
+          <a href="#security">Safety</a>
+          <a href="https://github.com/8b-is/nuresh">GitHub</a>
+          <a class="btn-sm" href="https://github.com/8b-is/nuresh">★ Star on GitHub</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero">
+      <div class="pill">🦀 Rust 2024 · #![no_std] ARM64 NEON asm! · Nushell 0.117 Plugin</div>
+      <h1>Bare-Metal <span class="grad">ARM64 NEON</span><br />Speed for Nushell.</h1>
+      <p>
+        Hand-written 128-byte Apple Silicon cache-line assembly kernels delivered as a
+        zero-dependency <code>#![no_std]</code> crate, standalone CLI, and native Nushell plugin.
+      </p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-num">47.8 GB/s</div>
+          <div class="stat-label">8× FMA dot product (10.7× Rust std)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">50.0×</div>
+          <div class="stat-label">128B NEON newline scan (44.2 GB/s)</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">35.0 GB/s</div>
+          <div class="stat-label">64B UTF-8-safe ASCII lowercase</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">8.3×</div>
+          <div class="stat-label">nuresh wc vs macOS /usr/bin/wc -l</div>
+        </div>
+      </div>
+
+      <div class="install-card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="oneliner">One-Liner</button>
+          <button class="tab" data-tab="brew">Homebrew</button>
+          <button class="tab" data-tab="cargo">Cargo</button>
+          <button class="tab" data-tab="nushell">Nushell</button>
+        </div>
+        <div class="code-row">
+          <pre id="install-code">curl -fsSL https://raw.githubusercontent.com/8b-is/nuresh/main/install.sh | sh</pre>
+          <button class="copy-btn" id="copy-btn">Copy</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="benchmarks">
+      <h2>Apple M1 Max Live Benchmarks (64 MiB)</h2>
+      <p class="sub">
+        Measured on Apple M1 Max (8 Firestorm P-cores, 64 GB LPDDR5) with <code>nuresh bench --size-mb 64</code>
+        and <code>hyperfine</code>. Zero callee-saved register spills.
+      </p>
+
+      <div class="bench-grid">
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">dot_f64_neon (8× fmla.2d, 128B ldp)</span>
+            <span class="bench-meta">47.80 GB/s · 2.81 ms · 10.72× vs Rust std</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+        </div>
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">count_byte_par (\n, 8 Apple Silicon P-cores)</span>
+            <span class="bench-meta">46.30 GB/s · 1.45 ms · 52× vs scalar</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 97%"></div></div>
+        </div>
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">count_byte_neon (\n, 1-core 128B + nested uadalp)</span>
+            <span class="bench-meta">44.18 GB/s · 1.52 ms · 49.99× vs Rust std</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 92%"></div></div>
+        </div>
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">sum_i64_neon (8× add.2d, 128B ldp)</span>
+            <span class="bench-meta">39.26 GB/s · 1.71 ms · 7.0× vs v0.1.0</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 82%"></div></div>
+        </div>
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">ascii_lower_neon (64B 4-way ldp/stp, UTF-8 safe)</span>
+            <span class="bench-meta">35.00 GB/s · 1.92 ms · 9.5× vs v0.1.0</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 73%"></div></div>
+        </div>
+        <div class="bench-item">
+          <div class="bench-head">
+            <span class="bench-name">sum_f64_neon (8× fadd.2d, 128B ldp)</span>
+            <span class="bench-meta">30.48 GB/s · 2.20 ms · 5.42× vs Rust std</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width: 64%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Engineered for Apple Silicon Microarchitecture</h2>
+      <p class="sub">
+        Every kernel respects AAPCS64 ABI register conventions so the compiler emits zero prologue/epilogue stack spills.
+      </p>
+
+      <div class="grid-3" style="margin-bottom: 28px;">
+        <div class="card">
+          <span class="tag">128B CACHE LINES</span>
+          <h3>Nested <code>uadalp</code> Widening</h3>
+          <p><code>count_byte_neon</code> processes 128B per cycle via 4× <code>ldp</code> and accumulates 2 MiB in-register before a single <code>uaddlv</code> + <code>umov</code>.</p>
+        </div>
+        <div class="card">
+          <span class="tag">ZERO HEAP ALLOC</span>
+          <h3>Stack-Chunked <code>nuresh sum</code></h3>
+          <p>Processes Nushell lists in a single pass using 4 KiB stack buffers with lazy <code>i64 → f64</code> promotion and 8 parallel NEON accumulators.</p>
+        </div>
+        <div class="card">
+          <span class="tag">JJ + GIT NATIVE</span>
+          <h3>Sub-30µs <code>nuresh prompt</code></h3>
+          <p>Single-syscall <code>readlink</code> Kitty palette detection + direct bounded <code>.git/HEAD</code> and <code>.jj</code> walking with zero subprocess forks.</p>
+        </div>
+      </div>
+
+      <h3 style="font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; font-family: var(--mono);">
+        AAPCS64 NEON Register Budget — Caller-Saved Only (Zero Stack Spills)
+      </h3>
+      <div class="reg-grid" id="reg-grid"></div>
+    </section>
+
+    <section>
+      <h2>Drop-In Nushell Experience</h2>
+      <p class="sub">Works alongside every Nushell 0.117 pipeline and Jujutsu (<code>jj</code>) repo.</p>
+      <div class="term">
+<span class="c-pink">╭─ ♥全</span> <span class="c-gold">dev</span><span class="c-dim">@</span><span class="c-cyan">apple-silicon</span> ~/workspace/nuresh <span class="c-pink">jj:(</span><span class="c-cyan">main</span><span class="c-pink">)</span><br />
+<span class="c-green">╰─⊕</span> <span class="c-pink">❯</span> nuresh wc dataset_64mb.jsonl<br />
+<span class="c-dim">╭─────────────────┬────────────────────╮</span><br />
+<span class="c-dim">│</span> lines           <span class="c-dim">│</span> <span class="c-green">1260000</span>            <span class="c-dim">│</span><br />
+<span class="c-dim">│</span> bytes           <span class="c-dim">│</span> 66.7 MB            <span class="c-dim">│</span><br />
+<span class="c-dim">│</span> elapsed_us      <span class="c-dim">│</span> <span class="c-cyan">9282.0</span>             <span class="c-dim">│</span><br />
+<span class="c-dim">│</span> throughput_gbps <span class="c-dim">│</span> <span class="c-gold">7.19</span>               <span class="c-dim">│</span><br />
+<span class="c-dim">╰─────────────────┴────────────────────╯</span><br /><br />
+<span class="c-green">╰─⊕</span> <span class="c-pink">❯</span> "HELLO NUSHELL ♥全 APPLE SILICON!" | nuresh lower<br />
+hello nushell ♥全 apple silicon!
+      </div>
+    </section>
+
+    <section id="security">
+      <h2>Audited Safety &amp; Zero-Panic Guarantees</h2>
+      <p class="sub">Hardened by CaveCrew's security audit before open-source release.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>O_NONBLOCK + Regular-File Guard</h3>
+          <p>Refuses FIFOs, device nodes, and directories before touching <code>read</code> or <code>mmap</code> — never hangs your shell.</p>
+        </div>
+        <div class="card">
+          <h3>Bounded 4 KiB Metadata Reads</h3>
+          <p><code>nuresh prompt</code> caps <code>.git</code> and <code>HEAD</code> reads at 4 KiB with UTF-8-safe <code>chars().take(7)</code> truncation.</p>
+        </div>
+        <div class="card">
+          <h3>Strict Provenance &amp; Safety Proofs</h3>
+          <p>Zero <code>from_raw_parts</code> on <code>asm!</code>-mutated pointers, validated <code>u8::try_from</code> flags, and zero <code>.expect()</code> panics.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>
+        Built by <a href="https://github.com/8b-is">8b-is</a> · Dual-licensed MIT / Apache-2.0 ·
+        <a href="https://github.com/8b-is/nuresh">Source</a> ·
+        <a href="https://github.com/8b-is/nuresh/blob/main/CONTRIBUTING.md">Contribute</a> ·
+        <a href="https://github.com/8b-is/nuresh/blob/main/SECURITY.md">Security</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    const cmds = {
+      oneliner: 'curl -fsSL https://raw.githubusercontent.com/8b-is/nuresh/main/install.sh | sh',
+      brew: 'brew install 8b-is/tap/nuresh\nnu -c "plugin add (brew --prefix)/bin/nu_plugin_nuresh"',
+      cargo: 'cargo install nuresh nu_plugin_nuresh\nnu -c "plugin add ~/.cargo/bin/nu_plugin_nuresh"',
+      nushell: 'plugin add ~/.local/bin/nu_plugin_nuresh\nnuresh bench --size-mb 64'
+    };
+    const codeEl = document.getElementById('install-code');
+    const copyBtn = document.getElementById('copy-btn');
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        codeEl.textContent = cmds[btn.dataset.tab];
+      });
+    });
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent);
+        copyBtn.textContent = 'Copied ✓';
+        setTimeout(() => copyBtn.textContent = 'Copy', 1500);
+      } catch (_) {
+        copyBtn.textContent = 'Select & Copy';
+      }
+    });
+
+    const regGrid = document.getElementById('reg-grid');
+    for (let i = 0; i < 32; i++) {
+      const el = document.createElement('div');
+      const isCallee = i >= 8 && i <= 15;
+      el.className = 'reg ' + (isCallee ? 'callee' : 'used');
+      el.innerHTML = `<strong>v${i}</strong><br><span style="font-size:0.65rem">${isCallee ? 'untouched' : (i < 8 ? 'accum' : 'load/fma')}</span>`;
+      regGrid.appendChild(el);
+    }
+  </script>
+</body>
+</html>

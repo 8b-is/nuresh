@@ -1,0 +1,16 @@
+name: Kernel / Feature Request
+description: Propose a new SIMD assembly kernel (ARM64 NEON / AVX2) or Nushell plugin command
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Kernel or Command Proposal
+      description: Which Nushell hot path should nuresh accelerate next?
+    validations:
+      required: true
+  - type: textarea
+    id: benchmark
+    attributes:
+      label: Expected Workload & Speedup
+      description: Target data shape, buffer size, and baseline benchmark if known.

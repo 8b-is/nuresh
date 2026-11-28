@@ -2,11 +2,23 @@
 name = "nu_plugin_nuresh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "development-tools"]
 description = "Native Nushell 0.117 plugin powered by nuresh-asm bare-metal ARM64 NEON assembly"
+readme = "../../README.md"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/nuresh-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
 
 [dependencies]
-nuresh-asm = { path = "../nuresh-asm" }
-nu-plugin = "0.117.0"
-nu-protocol = "0.117.0"
-memmap2 = "0.9"
+nuresh-asm.workspace = true
+nu-plugin.workspace = true
+nu-protocol.workspace = true
+memmap2.workspace = true
+libc.workspace = true

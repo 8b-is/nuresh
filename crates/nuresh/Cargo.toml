@@ -2,9 +2,21 @@
 name = "nuresh"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
-description = "nuresh — Standalone bare-metal ARM64 NEON accelerator CLI & Nushell fork blueprint"
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["command-line-utilities", "algorithms"]
+description = "Bare-metal Rust + ARM64 NEON assembly CLI accelerator & Nushell core fork toolkit"
+readme = "../../README.md"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/nuresh-v{ version }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
 
 [dependencies]
-nuresh-asm = { path = "../nuresh-asm" }
-memmap2 = "0.9"
+nuresh-asm.workspace = true
+memmap2.workspace = true
+libc.workspace = true

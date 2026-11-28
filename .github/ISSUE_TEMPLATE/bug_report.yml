@@ -1,0 +1,24 @@
+name: Bug Report
+description: Report a bug, panic, or SIMD parity mismatch in nuresh
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: nuresh version & CPU
+      placeholder: "nuresh 0.2.0, Apple M1 Max / macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Exact command or Rust snippet that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual behavior
+    validations:
+      required: true

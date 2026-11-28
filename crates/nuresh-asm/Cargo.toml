@@ -2,7 +2,18 @@
 name = "nuresh-asm"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
-description = "no_std bare-metal ARM64 NEON assembly kernels for nuresh / Nushell core acceleration"
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories = ["no-std", "hardware-support", "algorithms", "parsing"]
+description = "no_std bare-metal ARM64 NEON assembly kernels for nuresh and Nushell core acceleration"
+readme = "../../README.md"
+
+[package.metadata.docs.rs]
+default-target = "aarch64-apple-darwin"
+targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
 
 [dependencies]
