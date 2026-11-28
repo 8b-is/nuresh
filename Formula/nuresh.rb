@@ -2,7 +2,7 @@ class Nuresh < Formula
   desc "Bare-metal Rust + ARM64 NEON assembly accelerator & Nushell plugin"
   homepage "https://8b-is.github.io/nuresh"
   url "https://github.com/8b-is/nuresh/archive/refs/tags/v0.2.0.tar.gz"
-  sha256 "REPLACE_WITH_TAG_TARBALL_SHA256"
+  sha256 "53551031994112fc01049b207b1618c62ae1bad4e08d7bb90471093a3516fff1"
   license any_of: ["MIT", "Apache-2.0"]
   head "https://github.com/8b-is/nuresh.git", branch: "main"
 
