@@ -100,8 +100,10 @@ nuresh bench --size-mb 64
 
 ```toml
 [dependencies]
-nuresh-asm = "0.2"
+nuresh-asm = "0.3.1"
 ```
+
+Verified `g8t.is` SWAR capsule (`v0.3.1`): `nuresh_swar_newline_count_u64` (`(u64)->u32`, ID `5fca7370b6054819d44b8793a8402489`, `1/1` cycles/op, `129 B` `.text`, `26` ASM insns, `500 FKN` on [`g8t.is`](https://g8t.is/g8t/leaderboard)).
 
 ```rust
 use nuresh_asm::{
